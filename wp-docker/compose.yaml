@@ -1,0 +1,47 @@
+name: tech-store
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    env_file:
+      - ./.env
+    networks:
+      - wp-net
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - "./db/tech-store-db.sql:/docker-entrypoint-initdb.d/01-techstore.sql:ro"
+      - "./mysql/my.cnf:/etc/mysql/conf.d/my-custom.cnf:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD} || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped  
+
+  wordpress:
+    image: wordpress:php8.2-apache
+    container_name: wordpress
+    env_file: ./.env
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8081:80"
+    networks:
+      - wp-net
+    volumes:
+      - "/mnt/c/xampp/htdocs/tech-store/wp-content:/var/www/html/wp-content"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -lc '</dev/tcp/127.0.0.1/80' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+networks:
+  wp-net:
+    driver: bridge
+
+volumes:
+  mysql-data:
